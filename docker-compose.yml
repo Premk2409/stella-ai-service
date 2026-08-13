@@ -1,0 +1,44 @@
+version: '3.8'
+
+services:
+  db:
+    image: ankane/pgvector:latest
+    container_name: stella_postgres
+    environment:
+      POSTGRES_DB: stella_ai
+      POSTGRES_USER: stella
+      POSTGRES_PASSWORD: stella123
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stella -d stella_ai"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  stell-ai-backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: stell-ai-backend:latest
+    container_name: stell_ai_backend
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://stella:stella123@db:5432/stella_ai
+      - OLLAMA_URL=http://host.docker.internal:11434
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - EMBEDDING_MODEL=text-embedding-3-small
+      - SERVER_HOST=0.0.0.0
+      - SERVER_PORT=8000
+    depends_on:
+      db:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  pgdata:
