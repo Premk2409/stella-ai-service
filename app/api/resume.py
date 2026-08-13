@@ -61,5 +61,9 @@ async def upload_resume(
         candidate_id=str(resume_model.candidate_id),
         file_name=resume_model.file_name,
         extracted_skills=parsed_resume["extracted_skills"],
-        confidence_score=parsed_resume["confidence_score"]
+        confidence_score=parsed_resume["confidence_score"],
+        name=parsed_resume.get("name"),
+        email=parsed_resume.get("email"),
+        role=parsed_resume.get("role"),
+        experience_years=parsed_resume.get("experience_years")
     )

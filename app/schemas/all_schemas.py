@@ -36,6 +36,10 @@ class ResumeResponse(BaseModel):
     file_name: str
     extracted_skills: List[str]
     confidence_score: float
+    name: Optional[str] = None
+    email: Optional[str] = None
+    role: Optional[str] = None
+    experience_years: Optional[int] = None
 
     class Config:
         from_attributes = True

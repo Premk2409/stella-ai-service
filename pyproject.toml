@@ -24,6 +24,9 @@ dependencies = [
     "python-multipart>=0.0.32",
     "sqlalchemy>=2.0.52",
     "uvicorn>=0.52.3",
+    "faster-whisper>=1.0.3",
+    "piper-tts>=1.2.0",
+    "pypdf>=5.0.0",
 ]
 
 [project.scripts]

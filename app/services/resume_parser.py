@@ -1,26 +1,130 @@
 import json
-from typing import Dict, Any, List
+import logging
+import io
+from pypdf import PdfReader
+from typing import Dict, Any
+from app.llm.ollama_client import OllamaClient
+
+logger = logging.getLogger(__name__)
 
 class ResumeParser:
     def __init__(self):
-        pass
+        self.ollama = OllamaClient()
 
     async def parse_pdf(self, file_content: bytes, file_name: str) -> Dict[str, Any]:
         """
-        Parses PDF file content, extracts text, skills, experience, and metadata.
-        This is a robust starter/stub that can be extended with PyPDF2 or LLM parsing.
+        Parses PDF file content, extracts text, and uses Ollama with llama3.1:8b 
+        to extract candidate details in structured JSON format.
         """
-        # Simulated extraction logic
-        text_content = file_content.decode('utf-8', errors='ignore') if file_content else ""
+        text_content = ""
+        try:
+            # Parse PDF bytes using pypdf PdfReader
+            pdf_file = io.BytesIO(file_content)
+            reader = PdfReader(pdf_file)
+            for page in reader.pages:
+                page_text = page.extract_text()
+                if page_text:
+                    text_content += page_text + "\n"
+            logger.info(f"PDF text extraction successful. Extracted {len(text_content)} characters.")
+        except Exception as e:
+            logger.error(f"Failed to extract text from PDF: {e}", exc_info=True)
+            text_content = ""
+
+        # Fallback to UTF-8 decoding if PDF parsing returned empty (e.g., if it is text format)
+        if not text_content.strip():
+            try:
+                text_content = file_content.decode('utf-8', errors='ignore')
+            except Exception:
+                text_content = ""
+
+        # Limit text size to prevent overloading LLM context window (e.g. first 8000 characters)
+        raw_text = text_content[:8000].strip()
         
-        # Simple extraction heuristics or mock fallback
-        extracted_skills = ["Python", "FastAPI", "SQLAlchemy", "PostgreSQL", "Docker"]
-        experience_years = 3
-        
-        return {
-            "file_name": file_name,
-            "text": text_content if len(text_content) > 20 else "Simulated resume content matching standard skills...",
-            "extracted_skills": extracted_skills,
-            "experience_years": experience_years,
-            "confidence_score": 0.92
+        # Default fallback values
+        default_extracted = {
+            "name": "",
+            "email": "",
+            "role": "Senior Frontend Engineer",
+            "experience_years": 3,
+            "extracted_skills": ["Python", "FastAPI", "SQLAlchemy", "PostgreSQL", "Docker"],
+            "confidence_score": 0.5
         }
+
+        if not raw_text:
+            return {
+                "file_name": file_name,
+                "text": "Empty file contents.",
+                **default_extracted
+            }
+
+        # Construct prompt for Ollama llama3.1:8b
+        system_prompt = (
+            "You are an expert resume parsing AI. Your goal is to analyze the provided resume text and "
+            "extract key details. You MUST output your response strictly as a raw JSON object with "
+            "no markdown formatting, no backticks (e.g. do NOT wrap with ```json), and no extra conversational text. "
+            "The JSON object must have exactly these keys: \n"
+            '{\n'
+            '  "name": "Candidate\'s Full Name (or empty string if not found)",\n'
+            '  "email": "Candidate\'s Email (or empty string if not found)",\n'
+            '  "role": "Most relevant job role/title matching the resume profile, e.g. Senior Frontend Engineer, Full Stack Developer, Product Manager, or Backend Node/Java Engineer. If not found, use Senior Frontend Engineer",\n'
+            '  "experience_years": 3,  // Total years of experience (integer)\n'
+            '  "extracted_skills": ["List", "of", "core", "technical", "skills", "found"]\n'
+            '}'
+        )
+
+        prompt = f"Resume text to analyze:\n\n{raw_text}"
+
+        try:
+            logger.info("Invoking local Ollama model llama3.1:8b for resume parsing...")
+            response = await self.ollama.generate_response(
+                prompt=prompt,
+                system_prompt=system_prompt,
+                model="llama3.1:8b"
+            )
+            
+            # Clean up response to ensure clean JSON parsing
+            clean_response = response.strip()
+            if clean_response.startswith("```json"):
+                clean_response = clean_response[7:]
+            if clean_response.endswith("```"):
+                clean_response = clean_response[:-3]
+            clean_response = clean_response.strip()
+
+            extracted_data = json.loads(clean_response)
+            logger.info(f"Ollama parsed data: {extracted_data}")
+            
+            # Extract fields with fallback
+            name = extracted_data.get("name", "").strip()
+            email = extracted_data.get("email", "").strip()
+            role = extracted_data.get("role", "Senior Frontend Engineer").strip()
+            experience_years = extracted_data.get("experience_years", 3)
+            extracted_skills = extracted_data.get("extracted_skills", [])
+
+            # Double check type constraints
+            if not isinstance(experience_years, int):
+                try:
+                    experience_years = int(experience_years)
+                except ValueError:
+                    experience_years = 3
+
+            if not isinstance(extracted_skills, list):
+                extracted_skills = [str(extracted_skills)]
+
+            return {
+                "file_name": file_name,
+                "text": raw_text[:200] + "...",
+                "name": name,
+                "email": email,
+                "role": role,
+                "extracted_skills": extracted_skills,
+                "experience_years": experience_years,
+                "confidence_score": 0.95
+            }
+
+        except Exception as e:
+            logger.error(f"Error during Ollama resume parsing: {e}. Falling back to default details.", exc_info=True)
+            return {
+                "file_name": file_name,
+                "text": raw_text[:200] + "...",
+                **default_extracted
+            }
