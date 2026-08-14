@@ -14,6 +14,9 @@ class QuestionGeneratorAgent:
         skills = state.get("skills", ["Python"])
         experience = state.get("experience_level", "Mid")
         difficulty = state.get("difficulty", "medium")
+        domain = state.get("domain", "General")
+        seniority_level = state.get("seniority_level", "Mid")
+        projects = state.get("projects", [])
         history = state.get("history", [])
 
         # Format past conversation history to prevent repetitive questions
@@ -24,11 +27,19 @@ class QuestionGeneratorAgent:
         else:
             history_str = "No past conversational exchange yet."
 
+        # Format Projects
+        projects_str = "\n".join([f"- {p}" for p in projects]) if projects else "No specific projects listed."
+
         user_prompt = (
             f"Candidate Skills: {', '.join(skills)}\n"
-            f"Extracted Experience Level: {experience}\n"
+            f"Domain: {domain}\n"
+            f"Seniority Level: {seniority_level} ({experience})\n"
+            f"Key Projects Context:\n{projects_str}\n\n"
             f"Target Question Difficulty: {difficulty}\n\n"
             f"Conversational History so far:\n{history_str}\n\n"
+            "CRITICAL INSTRUCTION: Do NOT ask generic definition questions (e.g. 'What is Java?' or 'What is React?'). "
+            f"Instead, ask highly specific, scenario-based or architectural questions tailored for a {seniority_level} developer "
+            "incorporating their exact tech stack and projects if applicable. "
             "Please generate the single next technical question now. Return only the raw text of the question, with no introductory text or conversational boilerplate."
         )
 
@@ -44,7 +55,7 @@ class QuestionGeneratorAgent:
                 next_question = next_question[1:-1].strip()
         except Exception:
             # Robust fallback
-            next_question = f"Since you have experience with {skills[0]}, can you describe how you handle scaling and memory management in it?"
+            next_question = f"Considering your background as a {seniority_level} {domain} engineer using {skills[0]}, can you walk me through a challenging architectural decision you made recently?"
 
         return {
             "next_question": next_question,

@@ -25,7 +25,20 @@ async def lifespan(app: FastAPI):
             from sqlalchemy import text
             await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector;"))
             await conn.run_sync(Base.metadata.create_all)
-            logger.info("Database tables initialized successfully!")
+            
+            # Professionally ensure new candidate columns exist in case table was already created
+            await conn.execute(text("ALTER TABLE candidate ADD COLUMN IF NOT EXISTS domain VARCHAR(255);"))
+            await conn.execute(text("ALTER TABLE candidate ADD COLUMN IF NOT EXISTS seniority_level VARCHAR(50);"))
+            await conn.execute(text("ALTER TABLE candidate ADD COLUMN IF NOT EXISTS projects JSON;"))
+            
+            # Seed a default candidate user to satisfy Candidate foreign key constraint
+            await conn.execute(text(
+                "INSERT INTO users (id, name, email, role) "
+                "VALUES (1, 'Stella Candidate', 'candidate@stella.ai', 'candidate') "
+                "ON CONFLICT (id) DO NOTHING;"
+            ))
+            
+            logger.info("Database tables initialized successfully, new columns ensured, and default user seeded!")
     except Exception as e:
         logger.error(f"Error during database table initialization: {e}", exc_info=True)
     yield

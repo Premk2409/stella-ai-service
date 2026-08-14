@@ -42,14 +42,20 @@ async def upload_resume(
         candidate = await candidate_repo.create(
             user_id=1, # Default user ID
             experience=parsed_resume["experience_years"],
-            skills=parsed_resume["extracted_skills"]
+            skills=parsed_resume["extracted_skills"],
+            domain=parsed_resume.get("domain"),
+            seniority_level=parsed_resume.get("seniority_level"),
+            projects=parsed_resume.get("projects")
         )
     else:
         # Update existing candidate's experience and skills so the live interview matches the uploaded CV
         candidate = await candidate_repo.update(
             candidate_id=candidate.id,
             experience=parsed_resume["experience_years"],
-            skills=parsed_resume["extracted_skills"]
+            skills=parsed_resume["extracted_skills"],
+            domain=parsed_resume.get("domain"),
+            seniority_level=parsed_resume.get("seniority_level"),
+            projects=parsed_resume.get("projects")
         )
 
     # 3. Generate Vector Embeddings
@@ -73,5 +79,8 @@ async def upload_resume(
         name=parsed_resume.get("name"),
         email=parsed_resume.get("email"),
         role=parsed_resume.get("role"),
-        experience_years=parsed_resume.get("experience_years")
+        experience_years=parsed_resume.get("experience_years"),
+        domain=parsed_resume.get("domain"),
+        seniority_level=parsed_resume.get("seniority_level"),
+        projects=parsed_resume.get("projects")
     )

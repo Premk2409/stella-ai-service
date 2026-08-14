@@ -74,6 +74,9 @@ class ResumeParser:
             "role": "Senior Frontend Engineer",
             "experience_years": 3,
             "extracted_skills": ["Python", "FastAPI", "SQLAlchemy", "PostgreSQL", "Docker"],
+            "domain": "Web Development",
+            "seniority_level": "Senior",
+            "projects": [],
             "confidence_score": 0.5
         }
 
@@ -95,7 +98,10 @@ class ResumeParser:
             '  "email": "Candidate\'s Email (or empty string if not found)",\n'
             '  "role": "Most relevant job role/title matching the resume profile, e.g. Senior Frontend Engineer, Full Stack Developer, Product Manager, or Backend Node/Java Engineer. If not found, use Senior Frontend Engineer",\n'
             '  "experience_years": 3,  // Total years of experience (integer)\n'
-            '  "extracted_skills": ["List", "of", "core", "technical", "skills", "found"]\n'
+            '  "extracted_skills": ["List", "of", "core", "technical", "skills", "found"],\n'
+            '  "domain": "Core domain of expertise, e.g., Web Development, Machine Learning, Cloud Infrastructure, Mobile Applications, Product Management",\n'
+            '  "seniority_level": "Calculated seniority level based on experience and roles, e.g., Junior, Mid-level, Senior, Lead, Staff, or Principal",\n'
+            '  "projects": ["List of key projects with brief descriptions if mentioned, e.g., Project Name: Description"]\n'
             '}'
         )
 
@@ -126,6 +132,9 @@ class ResumeParser:
             role = extracted_data.get("role", "Senior Frontend Engineer").strip()
             experience_years = extracted_data.get("experience_years", 3)
             extracted_skills = extracted_data.get("extracted_skills", [])
+            domain = extracted_data.get("domain", "Web Development").strip()
+            seniority_level = extracted_data.get("seniority_level", "Senior").strip()
+            projects = extracted_data.get("projects", [])
 
             # Double check type constraints
             if not isinstance(experience_years, int):
@@ -136,6 +145,22 @@ class ResumeParser:
 
             if not isinstance(extracted_skills, list):
                 extracted_skills = [str(extracted_skills)]
+            
+            if not isinstance(projects, list):
+                projects = [projects]
+            
+            # Normalize list items: convert dictionaries to formatted strings
+            normalized_projects = []
+            for p in projects:
+                if isinstance(p, dict):
+                    proj_name = p.get("name") or p.get("project_name") or "Project"
+                    proj_desc = p.get("description") or p.get("desc") or ""
+                    proj_tech = p.get("technologies") or []
+                    tech_suffix = f" (Tech: {', '.join(proj_tech)})" if proj_tech else ""
+                    normalized_projects.append(f"{proj_name}: {proj_desc}{tech_suffix}".strip())
+                elif p:
+                    normalized_projects.append(str(p).strip())
+            projects = [np for pnp in normalized_projects if (np := pnp.strip())]
 
             return {
                 "file_name": file_name,
@@ -145,6 +170,9 @@ class ResumeParser:
                 "role": role,
                 "extracted_skills": extracted_skills,
                 "experience_years": experience_years,
+                "domain": domain,
+                "seniority_level": seniority_level,
+                "projects": projects,
                 "confidence_score": 0.95
             }
 

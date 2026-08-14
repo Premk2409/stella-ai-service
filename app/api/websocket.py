@@ -44,6 +44,9 @@ async def websocket_interview(websocket: WebSocket, session_id: str):
         skills = ["Python", "FastAPI", "React", "JavaScript", "Tailwind CSS"]
         experience_level = "Senior (5y+)"
         candidate_id = 1
+        domain = "Web Development"
+        seniority_level = "Senior"
+        projects = []
 
         if not is_simulated:
             try:
@@ -54,6 +57,9 @@ async def websocket_interview(websocket: WebSocket, session_id: str):
                     if candidate:
                         skills = candidate.skills if candidate.skills else skills
                         experience_level = str(candidate.experience) if candidate.experience else experience_level
+                        domain = candidate.domain if candidate.domain else domain
+                        seniority_level = candidate.seniority_level if candidate.seniority_level else seniority_level
+                        projects = candidate.projects if candidate.projects else projects
                 else:
                     logger.warning(f"Session {session_int_id} not found in DB. Falling back to simulated in-memory state.")
                     is_simulated = True
@@ -67,6 +73,9 @@ async def websocket_interview(websocket: WebSocket, session_id: str):
             "candidate_id": candidate_id,
             "experience_level": experience_level,
             "skills": skills,
+            "domain": domain,
+            "seniority_level": seniority_level,
+            "projects": projects,
             "history": [],
             "candidate_answer": "",
             "interviewer_question": "",

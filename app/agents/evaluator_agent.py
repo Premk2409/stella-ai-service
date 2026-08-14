@@ -16,11 +16,16 @@ class EvaluatorAgent:
     async def run(self, state: Dict[str, Any]) -> Dict[str, Any]:
         question = state.get("interviewer_question", "")
         answer = state.get("candidate_answer", "")
+        skills = state.get("skills", [])
+        seniority_level = state.get("seniority_level", "Mid")
         
         user_prompt = (
+            f"Candidate Expected Seniority: {seniority_level}\n"
+            f"Candidate Core Skills: {', '.join(skills)}\n\n"
             f"Technical Question Asked: {question}\n"
             f"Candidate Answer Provided: {answer}\n\n"
-            "Evaluate the answer. Return strictly a raw JSON object matching the format specified "
+            f"Evaluate the answer specifically holding them to the standard of a {seniority_level} developer. "
+            "Return strictly a raw JSON object matching the format specified "
             "in the system prompt, with no surrounding quotes, backticks (do NOT wrap with ```json), or extra text."
         )
 
@@ -28,6 +33,8 @@ class EvaluatorAgent:
             "technical_score": 80,
             "communication_score": 85,
             "feedback": "Clear explanation with good technical understanding.",
+            "skill_assessment": {"Overall": "Good"},
+            "experience_match": "Matches expected level",
             "suggested_difficulty_adjustment": "maintain"
         }
 
@@ -54,11 +61,15 @@ class EvaluatorAgent:
             communication_score = int(evaluation_data.get("communication_score", 85))
             feedback = evaluation_data.get("feedback", "Excellent response.").strip()
             difficulty_adj = evaluation_data.get("suggested_difficulty_adjustment", "maintain").strip().lower()
+            skill_assessment = evaluation_data.get("skill_assessment", {"Overall": "Good"})
+            experience_match = evaluation_data.get("experience_match", "Matches expected level").strip()
 
             result = {
                 "technical_score": technical_score,
                 "communication_score": communication_score,
                 "feedback": feedback,
+                "skill_assessment": skill_assessment,
+                "experience_match": experience_match,
                 "suggested_difficulty_adjustment": difficulty_adj
             }
             logger.info(f"Ollama evaluation result: {result}")

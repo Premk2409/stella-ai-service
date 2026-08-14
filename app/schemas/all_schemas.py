@@ -19,6 +19,9 @@ class UserResponse(UserBase):
 class CandidateBase(BaseModel):
     experience: str
     skills: List[str]
+    domain: Optional[str] = None
+    seniority_level: Optional[str] = None
+    projects: Optional[List[str]] = None
 
 class CandidateCreate(CandidateBase):
     user_id: str
@@ -40,6 +43,9 @@ class ResumeResponse(BaseModel):
     email: Optional[str] = None
     role: Optional[str] = None
     experience_years: Optional[int] = None
+    domain: Optional[str] = None
+    seniority_level: Optional[str] = None
+    projects: Optional[List[str]] = None
 
     class Config:
         from_attributes = True
@@ -50,6 +56,9 @@ class InterviewSessionCreate(BaseModel):
     experience_level: str
     interview_type: str
     duration: str
+    domain: Optional[str] = None
+    seniority_level: Optional[str] = None
+    projects: Optional[List[str]] = None
 
 class InterviewSessionResponse(BaseModel):
     id: str

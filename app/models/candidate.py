@@ -1,6 +1,6 @@
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy import Integer, ForeignKey, JSON
-from typing import List, TYPE_CHECKING
+from sqlalchemy import Integer, ForeignKey, JSON, String
+from typing import List, Optional, TYPE_CHECKING
 from app.config.database import Base
 
 if TYPE_CHECKING:
@@ -15,6 +15,9 @@ class Candidate(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     experience: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     skills: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    domain: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    seniority_level: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    projects: Mapped[Optional[list]] = mapped_column(JSON, nullable=True, default=list)
     
     # Relationships
     user: Mapped["User"] = relationship(back_populates="candidates", lazy="selectin")
