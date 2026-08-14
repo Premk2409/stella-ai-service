@@ -60,9 +60,13 @@ class SpeechSynthesisService:
             # Load voice model (lazy initialization)
             voice = self.load_voice()
             
+            # Slower synthesis speed slightly (length_scale=1.18) for beautifully paced, professional, and clear vocal questions
+            from piper import SynthesisConfig
+            syn_config = SynthesisConfig(length_scale=1.18)
+            
             # Synthesize text to WAV file
             with wave.open(temp_path, "wb") as wav_file:
-                voice.synthesize_wav(text, wav_file)
+                voice.synthesize_wav(text, wav_file, syn_config=syn_config)
 
             # Read back bytes
             with open(temp_path, "rb") as f:

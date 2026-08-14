@@ -19,12 +19,13 @@ async def upload_resume(
     db: AsyncSession = Depends(get_db)
 ):
     """
-    Handles PDF resume uploads: Extracts text -> Extracts skills -> Generates Vector Embeddings -> Saves in pgvector.
+    Handles PDF/DOCX resume uploads: Extracts text -> Extracts skills -> Generates Vector Embeddings -> Saves in pgvector.
     """
-    if not file.filename.endswith(".pdf") and not file.filename.endswith(".txt"):
+    filename_lower = file.filename.lower()
+    if not any(filename_lower.endswith(ext) for ext in [".pdf", ".txt", ".docx", ".doc"]):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Unsupported file format. Please upload PDF or TXT."
+            detail="Unsupported file format. Please upload PDF, TXT, or DOCX/DOC."
         )
 
     # Read binary file content
@@ -33,13 +34,20 @@ async def upload_resume(
     # 1. Parse resume content
     parsed_resume = await resume_parser.parse_pdf(content_bytes, file.filename)
     
-    # 2. Check Candidate exists, if not create one or fetch
+    # 2. Check Candidate exists: if not create one, otherwise update their skills and experience level in the DB
     candidate_repo = CandidateRepository(db)
     candidate = await candidate_repo.get_by_id(candidate_id)
     if not candidate:
         # Generate candidate as placeholder
         candidate = await candidate_repo.create(
             user_id=1, # Default user ID
+            experience=parsed_resume["experience_years"],
+            skills=parsed_resume["extracted_skills"]
+        )
+    else:
+        # Update existing candidate's experience and skills so the live interview matches the uploaded CV
+        candidate = await candidate_repo.update(
+            candidate_id=candidate.id,
             experience=parsed_resume["experience_years"],
             skills=parsed_resume["extracted_skills"]
         )

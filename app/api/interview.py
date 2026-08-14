@@ -4,7 +4,8 @@ from app.config.database import get_db
 from app.services.interview_service import InterviewService
 from app.services.transcription_service import TranscriptionService
 from app.services.speech_synthesis_service import SpeechSynthesisService
-from app.schemas.all_schemas import InterviewSessionResponse
+from app.repositories.candidate_repository import CandidateRepository
+from app.schemas.all_schemas import InterviewSessionCreate, InterviewSessionResponse
 
 router = APIRouter(prefix="/interview", tags=["Interview"])
 
@@ -45,14 +46,42 @@ async def transcribe_audio(
 
 @router.post("/session", response_model=InterviewSessionResponse, status_code=status.HTTP_201_CREATED)
 async def create_interview_session(
-    candidate_id: int,
+    payload: InterviewSessionCreate,
     db: AsyncSession = Depends(get_db)
 ):
     """
-    Initializes a new technical interview session.
+    Initializes a new technical interview session and calibrates the candidate profile in the DB.
     """
+    try:
+        candidate_id = int(payload.candidate_id)
+    except ValueError:
+        candidate_id = 1
+
+    # Clean and calibrate the candidate's skills and experience in DB based on their manual setup form submission
+    candidate_repo = CandidateRepository(db)
+    candidate = await candidate_repo.get_by_id(candidate_id)
+    
+    # Map experience string to int
+    exp_str = payload.experience_level.lower()
+    exp_years = 3 # default mid
+    if "senior" in exp_str or "5y" in exp_str:
+        exp_years = 5
+    elif "junior" in exp_str or "0-2y" in exp_str:
+        exp_years = 1
+
+    if candidate:
+        # Update existing candidate with chosen role and experience
+        skills = list(candidate.skills) if candidate.skills else []
+        if payload.role not in skills:
+            skills.append(payload.role)
+        candidate = await candidate_repo.update(candidate_id=candidate.id, experience=exp_years, skills=skills)
+    else:
+        # Create a new candidate with the chosen role and experience
+        candidate = await candidate_repo.create(user_id=1, experience=exp_years, skills=[payload.role])
+
+    # Start session with the exact resolved candidate record ID
     service = InterviewService(db)
-    session = await service.start_interview(candidate_id=candidate_id)
+    session = await service.start_interview(candidate_id=candidate.id)
     return InterviewSessionResponse(
         id=str(session.id),
         candidate_id=str(session.candidate_id),

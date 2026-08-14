@@ -13,21 +13,48 @@ class ResumeParser:
 
     async def parse_pdf(self, file_content: bytes, file_name: str) -> Dict[str, Any]:
         """
-        Parses PDF file content, extracts text, and uses Ollama with llama3.1:8b 
+        Parses PDF/DOCX/TXT file content, extracts text, and uses Ollama with llama3.1:8b 
         to extract candidate details in structured JSON format.
         """
         text_content = ""
         try:
-            # Parse PDF bytes using pypdf PdfReader
-            pdf_file = io.BytesIO(file_content)
-            reader = PdfReader(pdf_file)
-            for page in reader.pages:
-                page_text = page.extract_text()
-                if page_text:
-                    text_content += page_text + "\n"
-            logger.info(f"PDF text extraction successful. Extracted {len(text_content)} characters.")
+            if file_name.lower().endswith(".pdf"):
+                # Parse PDF bytes using pypdf PdfReader
+                pdf_file = io.BytesIO(file_content)
+                reader = PdfReader(pdf_file)
+                for page in reader.pages:
+                    page_text = page.extract_text()
+                    if page_text:
+                        text_content += page_text + "\n"
+                logger.info(f"PDF text extraction successful. Extracted {len(text_content)} characters.")
+            elif file_name.lower().endswith(".docx") or file_name.lower().endswith(".doc"):
+                # Parse DOCX bytes using python-docx (paragraphs + tables to handle resumes with table layouts)
+                import docx
+                doc_file = io.BytesIO(file_content)
+                doc = docx.Document(doc_file)
+                text_segments = []
+                
+                # Extract paragraph texts
+                for para in doc.paragraphs:
+                    if para.text.strip():
+                        text_segments.append(para.text)
+                
+                # Extract table and nested cell texts (crucial for resumes structured with tables)
+                for table in doc.tables:
+                    for row in table.rows:
+                        for cell in row.cells:
+                            # Prevent duplicate cell text duplicates across split cells
+                            cell_text = cell.text.strip()
+                            if cell_text and cell_text not in text_segments:
+                                text_segments.append(cell_text)
+                
+                text_content = "\n".join(text_segments)
+                logger.info(f"DOCX text extraction successful (paragraphs + tables). Extracted {len(text_content)} characters.")
+            else:
+                # Direct text parsing fallback
+                text_content = file_content.decode('utf-8', errors='ignore')
         except Exception as e:
-            logger.error(f"Failed to extract text from PDF: {e}", exc_info=True)
+            logger.error(f"Failed to extract text from file {file_name}: {e}", exc_info=True)
             text_content = ""
 
         # Fallback to UTF-8 decoding if PDF parsing returned empty (e.g., if it is text format)

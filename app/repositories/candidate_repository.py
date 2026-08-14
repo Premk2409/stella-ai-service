@@ -23,6 +23,15 @@ class CandidateRepository:
         await self.db.refresh(candidate)
         return candidate
 
+    async def update(self, candidate_id: int, experience: int, skills: List[str]) -> Optional[Candidate]:
+        candidate = await self.get_by_id(candidate_id)
+        if candidate:
+            candidate.experience = experience
+            candidate.skills = skills
+            await self.db.commit()
+            await self.db.refresh(candidate)
+        return candidate
+
     async def list_all(self) -> List[Candidate]:
         result = await self.db.execute(select(Candidate))
         return list(result.scalars().all())
