@@ -84,3 +84,37 @@ class EvaluationResponse(EvaluationBase):
 
     class Config:
         from_attributes = True
+
+class InterviewCreate(BaseModel):
+    candidate_name: str
+    candidate_email: str
+    resume_id: Optional[int] = None
+    job_role: str
+    interview_type: str
+    scheduled_date_time: str
+
+class InterviewResponse(BaseModel):
+    id: int
+    candidate_name: str
+    candidate_email: str
+    resume_id: Optional[int] = None
+    job_role: str
+    interview_type: str
+    scheduled_date_time: str
+    status: str
+    skills: List[str] = []
+
+    class Config:
+        from_attributes = True
+
+class InterviewContextResponse(BaseModel):
+    interview_id: int
+    candidate_profile: Any
+    technical_skills: Any
+    projects: Any
+    interview_strategy: Any
+    question_plan: Any
+
+    class Config:
+        from_attributes = True
+
