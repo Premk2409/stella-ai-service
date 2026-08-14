@@ -273,3 +273,145 @@ async def get_interview_context(
         interview_strategy=ctx.interview_strategy,
         question_plan=ctx.question_plan
     )
+
+@router.post("/{interview_id}/complete")
+async def complete_interview(
+    interview_id: int,
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    Finalizes the interview, triggers the full LLM EvaluationAgent report build, 
+    and saves permanently to SQL.
+    """
+    from app.agents.evaluation_agent import EvaluationAgent
+    from app.models.interview import InterviewReport, InterviewConversation
+    
+    # 1. Fetch Interview details
+    result = await db.execute(select(Interview).filter(Interview.id == interview_id))
+    interview = result.scalars().first()
+    if not interview:
+        raise HTTPException(status_code=404, detail="Interview not found")
+        
+    # 2. Fetch Interview Context
+    ctx_result = await db.execute(select(InterviewContext).filter(InterviewContext.interview_id == interview_id))
+    ctx = ctx_result.scalars().first()
+    if not ctx:
+        raise HTTPException(status_code=404, detail="Context not found")
+
+    # 3. Load conversations sequence
+    conv_result = await db.execute(select(InterviewConversation).filter(InterviewConversation.interview_id == interview_id).order_by(InterviewConversation.sequence_number))
+    conversations = conv_result.scalars().all()
+
+    # Formulate QAs from conversations
+    QAs = []
+    current_q = ""
+    for c in conversations:
+        if c.speaker == "AI":
+            current_q = c.message
+        elif c.speaker == "Candidate" and current_q:
+            QAs.append({
+                "question": current_q,
+                "answer": c.message
+            })
+
+    # 4. Trigger deep LLM scorecard evaluation
+    agent = EvaluationAgent()
+    eval_report = await agent.evaluate_interview(
+        candidate_profile=ctx.candidate_profile,
+        technical_skills=ctx.technical_skills,
+        projects=ctx.projects,
+        QAs=QAs
+    )
+
+    # 5. Save Scorecard permanently to interview_report table
+    new_report = InterviewReport(
+        interview_id=interview_id,
+        summary=eval_report.get("summary", "Complete assessment compiled."),
+        technical_score=eval_report.get("scores", {}).get("technical_score", 80),
+        communication_score=eval_report.get("scores", {}).get("communication_score", 80),
+        problem_solving_score=eval_report.get("scores", {}).get("problem_solving_score", 80),
+        overall_score=eval_report.get("scores", {}).get("overall_score", 80),
+        skill_analysis=eval_report.get("skill_analysis", []),
+        strengths=eval_report.get("strengths", []),
+        weakness=eval_report.get("weakness", []),
+        recommendation=eval_report.get("recommendation", "Consider for hire")
+    )
+    db.add(new_report)
+    interview.status = "COMPLETED"
+    await db.commit()
+
+    return eval_report
+
+@router.get("/history", response_model=List[InterviewResponse])
+async def list_completed_interviews(
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    Returns all completed technical interviews.
+    """
+    result = await db.execute(select(Interview).filter(Interview.status == "COMPLETED").order_by(Interview.id.desc()))
+    interviews = result.scalars().all()
+    return [
+        InterviewResponse(
+            id=i.id,
+            candidate_name=i.candidate_name,
+            candidate_email=i.candidate_email,
+            resume_id=i.resume_id,
+            job_role=i.job_role,
+            interview_type=i.interview_type,
+            scheduled_date_time=i.scheduled_date_time,
+            status=i.status,
+            skills=i.context.technical_skills if i.context else []
+        )
+        for i in interviews
+    ]
+
+@router.get("/{interview_id}/report")
+async def get_interview_report(
+    interview_id: int,
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    Returns complete scorecard evaluation report.
+    """
+    from app.models.interview import InterviewReport
+    result = await db.execute(select(InterviewReport).filter(InterviewReport.interview_id == interview_id))
+    report = result.scalars().first()
+    if not report:
+        raise HTTPException(status_code=404, detail="Scorecard report not compiled or found.")
+        
+    return {
+        "summary": report.summary,
+        "scores": {
+            "technical_score": report.technical_score,
+            "communication_score": report.communication_score,
+            "problem_solving_score": report.problem_solving_score,
+            "overall_score": report.overall_score
+        },
+        "skill_analysis": report.skill_analysis,
+        "strengths": report.strengths,
+        "weakness": report.weakness,
+        "recommendation": report.recommendation
+    }
+
+@router.get("/{interview_id}/conversation")
+async def get_interview_conversation(
+    interview_id: int,
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    Returns complete transcript sequence.
+    """
+    from app.models.interview import InterviewConversation
+    result = await db.execute(select(InterviewConversation).filter(InterviewConversation.interview_id == interview_id).order_by(InterviewConversation.sequence_number))
+    conversations = result.scalars().all()
+    return [
+        {
+            "sequence_number": c.sequence_number,
+            "speaker": c.speaker,
+            "message": c.message,
+            "timestamp": c.timestamp.isoformat(),
+            "evaluation": c.evaluation
+        }
+        for c in conversations
+    ]

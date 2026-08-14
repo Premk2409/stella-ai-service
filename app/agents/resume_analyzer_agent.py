@@ -54,10 +54,13 @@ class ResumeAnalyzerAgent:
 
         try:
             logger.info("Running ResumeAnalyzerAgent LLM evaluation...")
+            from app.llm.model_router import ModelRouter, LLMTask
+            model_target = ModelRouter.get_model(LLMTask.RESUME_ANALYSIS)
             response = await self.ollama.generate_response(
                 prompt=user_prompt,
                 system_prompt=system_prompt,
-                model="llama3.1:8b"
+                model=model_target,
+                task_name=LLMTask.RESUME_ANALYSIS
             )
 
             # Clean response

@@ -60,6 +60,8 @@ class Interview(Base):
     # Relationships
     context: Mapped[Optional["InterviewContext"]] = relationship(back_populates="interview", cascade="all, delete-orphan", lazy="selectin")
     question_plans: Mapped[List["InterviewQuestionPlan"]] = relationship(back_populates="interview", cascade="all, delete-orphan", lazy="selectin")
+    report: Mapped[Optional["InterviewReport"]] = relationship(back_populates="interview", cascade="all, delete-orphan", uselist=False, lazy="selectin")
+    conversations_workflow: Mapped[List["InterviewConversation"]] = relationship(back_populates="interview", cascade="all, delete-orphan", lazy="selectin")
 
 class InterviewContext(Base):
     __tablename__ = "interview_context"
@@ -89,3 +91,41 @@ class InterviewQuestionPlan(Base):
     
     # Relationships
     interview: Mapped["Interview"] = relationship(back_populates="question_plans", lazy="selectin")
+
+class InterviewReport(Base):
+    __tablename__ = "interview_report"
+    
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    interview_id: Mapped[int] = mapped_column(ForeignKey("interview.id", ondelete="CASCADE"), nullable=False)
+    candidate_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    
+    summary: Mapped[str] = mapped_column(Text, nullable=False)
+    technical_score: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    communication_score: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    problem_solving_score: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    overall_score: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    
+    skill_analysis: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    strengths: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    weakness: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    recommendation: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
+
+    # Relationships
+    interview: Mapped["Interview"] = relationship(back_populates="report", lazy="selectin")
+
+class InterviewConversation(Base):
+    __tablename__ = "interview_conversation"
+    
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    interview_id: Mapped[int] = mapped_column(ForeignKey("interview.id", ondelete="CASCADE"), nullable=False)
+    sequence_number: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    
+    speaker: Mapped[str] = mapped_column(String(50), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
+    evaluation: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+
+    # Relationships
+    interview: Mapped["Interview"] = relationship(back_populates="conversations_workflow", lazy="selectin")
+

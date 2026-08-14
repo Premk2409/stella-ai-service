@@ -10,6 +10,10 @@ class Settings(BaseSettings):
     server_host: str = "0.0.0.0"
     server_port: int = 8000
     
+    # Model routing settings mapping to env variables
+    fast_interview_model: str = "llama3.1:8b"
+    analysis_model: str = "llama3.1:8b"
+    
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     @property

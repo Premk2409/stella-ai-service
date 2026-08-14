@@ -44,10 +44,13 @@ class QuestionGeneratorAgent:
         )
 
         try:
+            from app.llm.model_router import ModelRouter, LLMTask
+            model_target = ModelRouter.get_model(LLMTask.INTERVIEW_CHAT)
             response = await self.ollama.generate_response(
                 prompt=user_prompt,
                 system_prompt=self.system_prompt,
-                model="llama3.1:8b"
+                model=model_target,
+                task_name=LLMTask.INTERVIEW_CHAT
             )
             next_question = response.strip()
             # Strip outer quotes if the LLM wraps the response in them

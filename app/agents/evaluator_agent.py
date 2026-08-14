@@ -39,11 +39,14 @@ class EvaluatorAgent:
         }
 
         try:
-            logger.info("Invoking local Ollama model llama3.1:8b for answer evaluation...")
+            logger.info("Invoking local Ollama model via ModelRouter for answer evaluation...")
+            from app.llm.model_router import ModelRouter, LLMTask
+            model_target = ModelRouter.get_model(LLMTask.EVALUATION)
             response = await self.ollama.generate_response(
                 prompt=user_prompt,
                 system_prompt=self.system_prompt,
-                model="llama3.1:8b"
+                model=model_target,
+                task_name=LLMTask.EVALUATION
             )
             
             # Clean up response to ensure clean JSON parsing

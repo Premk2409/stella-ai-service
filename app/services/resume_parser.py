@@ -108,11 +108,14 @@ class ResumeParser:
         prompt = f"Resume text to analyze:\n\n{raw_text}"
 
         try:
-            logger.info("Invoking local Ollama model llama3.1:8b for resume parsing...")
+            logger.info("Invoking local Ollama model via ModelRouter for resume parsing...")
+            from app.llm.model_router import ModelRouter, LLMTask
+            model_target = ModelRouter.get_model(LLMTask.RESUME_ANALYSIS)
             response = await self.ollama.generate_response(
                 prompt=prompt,
                 system_prompt=system_prompt,
-                model="llama3.1:8b"
+                model=model_target,
+                task_name=LLMTask.RESUME_ANALYSIS
             )
             
             # Clean up response to ensure clean JSON parsing

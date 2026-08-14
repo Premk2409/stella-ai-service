@@ -34,3 +34,15 @@ Start the FastAPI server:
 python -m app.main
 ```
 The application will launch on `http://localhost:8000`. You can visit Swagger docs at `http://localhost:8000/docs`.
+
+## Step 5: Pull Ollama Models (Model Routing)
+Stella AI uses model routing to optimize response times. Pull both models before starting:
+```bash
+# Pull fast conversational chat model (Phi-3 Mini)
+ollama pull phi3:mini
+
+# Pull deep analytical reasoning model (Llama 3.1)
+ollama pull llama3.1
+```
+- **Phi-3 Mini**: Handles real-time verbal chat and quick conversational transitions.
+- **Llama 3.1**: Handles deep resume parsing, context analysis, and candidate evaluations.

@@ -31,15 +31,23 @@ class InterviewerAgent:
             f"Next Technical Question to transition to: {next_question}\n\n"
             "Using the history and the next question, generate Stella's professional verbal response. "
             "Stella should acknowledge their last answer briefly (e.g., 'Excellent points', 'That makes sense', "
-            "'Nice explanation') and transition naturally into asking the next question. "
-            "Return only the raw text of what Stella should say out loud. No extra conversational boilerplate."
+            "'Nice explanation') and transition naturally into asking the next question.\n\n"
+            "CRITICAL CONSTRAINTS:\n"
+            "- Do NOT act as a tutor, teacher, or educational assistant.\n"
+            "- Do NOT give tutorials, study tips, or external links (e.g. Baeldung, Spring, or documentation links).\n"
+            "- Do NOT provide long explanations, answers, or learning advice.\n"
+            "- Keep your response extremely brief (under 2 sentences) and immediately ask the next technical question.\n"
+            "- Return only the raw text of what Stella should say out loud, with no system delimiters or conversational boilerplate."
         )
 
         try:
+            from app.llm.model_router import ModelRouter, LLMTask
+            model_target = ModelRouter.get_model(LLMTask.INTERVIEW_CHAT)
             response = await self.ollama.generate_response(
                 prompt=user_prompt,
                 system_prompt=self.system_prompt,
-                model="llama3.1:8b"
+                model=model_target,
+                task_name=LLMTask.INTERVIEW_CHAT
             )
             interviewer_response = response.strip()
             # Strip outer quotes if the LLM wraps the response in them
